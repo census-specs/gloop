@@ -119,9 +119,9 @@ export function renderCellularLevel(
   // 1. Fond thématique (Monde 1 : La Bouche · Monde 2 : L'Œsophage & Bol alimentaire)
   const bg = ctx.createLinearGradient(0, 0, 0, vh);
   if (theme === 'teeth') {
-    bg.addColorStop(0, '#FFD4C6');
-    bg.addColorStop(0.55, '#F29A9B');
-    bg.addColorStop(1, '#BC5B72');
+    bg.addColorStop(0, '#FFF6EC');
+    bg.addColorStop(0.55, '#FFE0CF');
+    bg.addColorStop(1, '#F2A9A8');
   } else if (theme === 'tongue') {
     bg.addColorStop(0, '#FFADC3');
     bg.addColorStop(0.55, '#DF6487');
@@ -181,24 +181,54 @@ export function renderCellularLevel(
   // 2. Parallaxe
   ctx.save();
   if (theme === 'teeth') {
-    const px = -state.cameraX * 0.14;
-    for (let i = -1; i < 12; i++) {
-      const tx = px + i * 195;
-      const w = 135;
-      const h = 105 + (i % 2) * 18;
-      roundRectPath(ctx, tx, -26, w, h, 44);
-      ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(188, 91, 114, 0.16)';
-      ctx.stroke();
-    }
-    for (let i = -1; i < 9; i++) {
-      const cx = px * 1.15 + i * 260;
-      const cy = 220 + (i % 2) * 140 + Math.sin(time * 0.8 + i) * 8;
+    // Rayons de lumière diffus venant du haut (plan céleste)
+    for (let i = 0; i < 5; i++) {
+      const rx = (((i * 330 - state.cameraX * 0.05) % (vw + 400)) + (vw + 400)) % (vw + 400) - 200;
+      const sway = Math.sin(time * 0.25 + i * 1.7) * 30;
       ctx.beginPath();
-      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.moveTo(rx + sway, -40);
+      ctx.lineTo(rx + 90 + sway, -40);
+      ctx.lineTo(rx + 260 + sway * 2, vh * 0.85);
+      ctx.lineTo(rx + 60 + sway * 2, vh * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.14)';
+      ctx.fill();
+    }
+    // Plan lointain : grandes molaires en silhouette douce, faible contraste
+    const farPx = -state.cameraX * 0.12;
+    for (let i = -1; i < Math.ceil(vw / 340) + 2; i++) {
+      const tx = farPx + i * 340 + (i % 2) * 60;
+      const tw = 150;
+      const th = 200 + (i % 3) * 30;
+      const ty = vh * 0.38 + (i % 2) * 40;
+      ctx.fillStyle = 'rgba(238, 176, 165, 0.30)';
+      roundRectPath(ctx, tx, ty, tw, th * 0.55, 46);
+      ctx.fill();
+      for (const rootX of [tx + tw * 0.24, tx + tw * 0.76]) {
+        ctx.beginPath();
+        ctx.moveTo(rootX - 22, ty + th * 0.5);
+        ctx.quadraticCurveTo(rootX - 14, ty + th * 0.95, rootX, ty + th);
+        ctx.quadraticCurveTo(rootX + 14, ty + th * 0.95, rootX + 22, ty + th * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // Plan médian : cellules flottantes avec noyau, plus nettes
+    const midPx = -state.cameraX * 0.28;
+    for (let i = -1; i < Math.ceil(vw / 260) + 2; i++) {
+      const cx = midPx + i * 260 + (i % 2) * 90;
+      const cy = 150 + ((i * 137) % Math.max(160, vh - 320)) + Math.sin(time * 0.7 + i) * 10;
+      const r = 30 + (i % 3) * 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(194, 85, 112, 0.14)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx + r * 0.15, cy, r * 0.42, r * 0.34, 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(194, 85, 112, 0.12)';
       ctx.fill();
     }
   } else if (theme === 'tongue') {
@@ -373,6 +403,10 @@ export function renderCellularLevel(
     ctx.fill();
   }
   ctx.restore();
+
+  if (theme === 'teeth') {
+    drawTeethArchitecture(ctx, state);
+  }
 
   ctx.save();
   ctx.translate(
@@ -557,6 +591,11 @@ export function renderCellularLevel(
   // Animation plein écran du piège du bol alimentaire à la fin de 2-3 !
   if (state.bolusTrapProgress > 0) {
     drawBolusTrapOverlay(ctx, vw, vh, state.bolusTrapProgress, time);
+  }
+
+  if (theme === 'teeth') {
+    drawTeethForeground(ctx, vw, vh, state);
+    drawVignette(ctx, vw, vh);
   }
 }
 
@@ -1070,187 +1109,384 @@ function drawPylorusExit(ctx: CanvasRenderingContext2D, x: number, cy: number, t
   ctx.restore();
 }
 
+// Chemin fermé lisse : blob organique à lobes, utilisé pour les cellules et ennemis
+function blobPath(
+  ctx: CanvasRenderingContext2D,
+  rx: number,
+  ry: number,
+  phase: number,
+  points = 9
+) {
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i < points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const r = 1 + Math.sin(a * 3 + phase) * 0.09 + Math.sin(a * 2 - phase * 0.7) * 0.06;
+    pts.push([Math.cos(a) * rx * r, Math.sin(a) * ry * r]);
+  }
+  const mid = (a: [number, number], b: [number, number]): [number, number] => [
+    (a[0] + b[0]) / 2,
+    (a[1] + b[1]) / 2,
+  ];
+  const start = mid(pts[points - 1], pts[0]);
+  ctx.beginPath();
+  ctx.moveTo(start[0], start[1]);
+  for (let i = 0; i < points; i++) {
+    const curr = pts[i];
+    const m = mid(curr, pts[(i + 1) % points]);
+    ctx.quadraticCurveTo(curr[0], curr[1], m[0], m[1]);
+  }
+  ctx.closePath();
+}
+
+// Couche d'architecture à parallaxe intermédiaire (0.55) : ancre les plateformes
+// et les dents mobiles dans une anatomie lisible, entre le fond et le plan de jeu
+function drawTeethArchitecture(ctx: CanvasRenderingContext2D, state: RenderState) {
+  const {level, cameraX, cameraY} = state;
+  ctx.save();
+  ctx.translate(-cameraX * 0.55, -cameraY * 0.55);
+
+  // Arcades de gencive derrière les longs segments de sol
+  for (const p of level.platforms) {
+    if (p.kind !== 'cell' || p.w < 600) continue;
+    const ax = p.x + p.w / 2;
+    ctx.beginPath();
+    ctx.ellipse(ax, p.y + 34, p.w * 0.36, 165, 0, Math.PI, Math.PI * 2);
+    ctx.fillStyle = 'rgba(194, 85, 112, 0.10)';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(194, 85, 112, 0.14)';
+    ctx.stroke();
+  }
+
+  // Grandes molaires en arrière-plan derrière chaque dent mobile
+  for (const t of level.movingTeeth ?? []) {
+    const mx = t.x + t.w / 2;
+    const topY = t.openY - 190;
+    ctx.fillStyle = 'rgba(255, 248, 238, 0.55)';
+    ctx.strokeStyle = 'rgba(194, 85, 112, 0.22)';
+    ctx.lineWidth = 4;
+    roundRectPath(ctx, mx - 115, topY, 230, 160, 62);
+    ctx.fill();
+    ctx.stroke();
+    for (const rootX of [mx - 52, mx + 52]) {
+      ctx.beginPath();
+      ctx.moveTo(rootX - 30, topY + 140);
+      ctx.quadraticCurveTo(rootX - 20, topY + 240, rootX, topY + 285);
+      ctx.quadraticCurveTo(rootX + 20, topY + 240, rootX + 30, topY + 140);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// Premier plan : frange de gencive translucide qui passe devant le joueur
+function drawTeethForeground(
+  ctx: CanvasRenderingContext2D,
+  vw: number,
+  vh: number,
+  state: RenderState
+) {
+  const px = -state.cameraX * 0.18;
+  // Frange haute ondulée
+  ctx.beginPath();
+  ctx.moveTo(-60, -60);
+  for (let x = -60; x <= vw + 60; x += 24) {
+    const wx = x - px;
+    const y = 22 + Math.sin(wx * 0.012) * 12 + Math.sin(wx * 0.005 + 2) * 8;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(vw + 60, -60);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(150, 48, 88, 0.18)';
+  ctx.fill();
+  // Filaments pendants discrets
+  ctx.strokeStyle = 'rgba(150, 48, 88, 0.16)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const fx = (((i * 290 - state.cameraX * 0.22) % (vw + 200)) + (vw + 200)) % (vw + 200) - 100;
+    const len = 30 + (i % 3) * 22;
+    const sway = Math.sin(state.time * 1.2 + i) * 6;
+    ctx.beginPath();
+    ctx.moveTo(fx, 18);
+    ctx.quadraticCurveTo(fx + sway, 18 + len * 0.6, fx + sway * 1.6, 18 + len);
+    ctx.stroke();
+  }
+  // Ombre de gencive en bas, très discrète
+  const bottom = ctx.createLinearGradient(0, vh - 46, 0, vh);
+  bottom.addColorStop(0, 'rgba(150, 48, 88, 0)');
+  bottom.addColorStop(1, 'rgba(150, 48, 88, 0.16)');
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, vh - 46, vw, 46);
+}
+
+function drawVignette(ctx: CanvasRenderingContext2D, vw: number, vh: number) {
+  const g = ctx.createRadialGradient(
+    vw / 2,
+    vh / 2,
+    Math.min(vw, vh) * 0.45,
+    vw / 2,
+    vh / 2,
+    Math.max(vw, vh) * 0.75
+  );
+  g.addColorStop(0, 'rgba(42, 17, 35, 0)');
+  g.addColorStop(1, 'rgba(42, 17, 35, 0.22)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, vw, vh);
+}
+
+interface PlatformPalette {
+  top: string;
+  mid: string;
+  bottom: string;
+  band: string;
+  accent: string;
+  accentDark: string;
+  motif: string;
+}
+
+function platformPalette(theme: LevelTheme): PlatformPalette {
+  if (theme === 'teeth') {
+    return {
+      top: '#FFFDF6',
+      mid: '#F6A0A6',
+      bottom: '#C25570',
+      band: '#FFFDF6',
+      accent: '#5EEAD4',
+      accentDark: '#0F766E',
+      motif: 'rgba(194, 85, 112, 0.18)',
+    };
+  }
+  if (theme === 'tongue') {
+    return {
+      top: '#FFD3DF',
+      mid: '#F17EA2',
+      bottom: '#B3436E',
+      band: '#FFE9F0',
+      accent: '#5EEAD4',
+      accentDark: '#0F766E',
+      motif: 'rgba(179, 67, 110, 0.16)',
+    };
+  }
+  if (theme === 'food_bolus') {
+    return {
+      top: '#F3C583',
+      mid: '#C47733',
+      bottom: '#6E3B16',
+      band: '#FBE3B4',
+      accent: '#4ADE80',
+      accentDark: '#15803D',
+      motif: 'rgba(92, 46, 15, 0.20)',
+    };
+  }
+  if (theme === 'esophagus_tube' || theme === 'esophagus_rapids' || theme === 'esophagus_torrent') {
+    return {
+      top: '#FFC9AC',
+      mid: '#E0746F',
+      bottom: '#8D2D4E',
+      band: '#FFE2D0',
+      accent: '#5EEAD4',
+      accentDark: '#0F766E',
+      motif: 'rgba(141, 45, 78, 0.16)',
+    };
+  }
+  if (theme === 'stomach_foundry') {
+    return {
+      top: '#E6A06E',
+      mid: '#9A5434',
+      bottom: '#4D231A',
+      band: '#F0C39A',
+      accent: '#FBBF24',
+      accentDark: '#B45309',
+      motif: 'rgba(77, 35, 26, 0.22)',
+    };
+  }
+  if (theme === 'stomach_toxic') {
+    return {
+      top: '#C4B5FD',
+      mid: '#7C3AED',
+      bottom: '#3B0764',
+      band: '#DDD3FE',
+      accent: '#A3E635',
+      accentDark: '#4D7C0F',
+      motif: 'rgba(59, 7, 100, 0.22)',
+    };
+  }
+  if (theme.startsWith('stomach')) {
+    return {
+      top: '#E9B3C2',
+      mid: '#9E4C6C',
+      bottom: '#4A1F38',
+      band: '#F3CDD8',
+      accent: '#A3E635',
+      accentDark: '#4D7C0F',
+      motif: 'rgba(74, 31, 56, 0.20)',
+    };
+  }
+  return {
+    top: '#F9C4C8',
+    mid: '#DF6A7F',
+    bottom: '#8F2D51',
+    band: '#FBDDE0',
+    accent: '#5EEAD4',
+    accentDark: '#0F766E',
+    motif: 'rgba(143, 45, 81, 0.16)',
+  };
+}
+
 function drawPlatform(
   ctx: CanvasRenderingContext2D,
   p: Platform,
   theme: LevelTheme,
   time: number
 ) {
+  const pal = platformPalette(theme);
   ctx.save();
 
   if (p.kind === 'bounce') {
-    roundRectPath(ctx, p.x, p.y + 6, p.w, p.h - 6, 10);
-    ctx.fillStyle =
-      theme === 'food_bolus' ? '#D97706' : theme === 'tongue' ? '#E8538A' : '#C94B5E';
+    // Papille : calotte bombée sur un petit pédoncule, silhouette de champignon
+    const stemW = Math.min(26, p.w * 0.42);
+    roundRectPath(ctx, p.x + (p.w - stemW) / 2, p.y + p.h * 0.4, stemW, p.h * 0.6, 6);
+    ctx.fillStyle = pal.mid;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    const puff = Math.sin(time * 5) * 1.5;
+    const capH = p.h + 14;
+    const cg = ctx.createLinearGradient(0, p.y - puff, 0, p.y + capH);
+    cg.addColorStop(0, '#FFE082');
+    cg.addColorStop(1, '#F59E0B');
+    ctx.beginPath();
+    ctx.ellipse(p.x + p.w / 2, p.y + capH * 0.45 - puff, p.w / 2, capH * 0.62, 0, 0, Math.PI * 2);
+    ctx.fillStyle = cg;
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.2;
     ctx.stroke();
-    const puff = Math.sin(time * 5) * 1.5;
-    roundRectPath(ctx, p.x + 3, p.y - puff, p.w - 6, 16, 9);
-    ctx.fillStyle = theme === 'food_bolus' ? '#FB923C' : '#FFC93C';
+    ctx.beginPath();
+    ctx.ellipse(p.x + p.w / 2 - p.w * 0.18, p.y + capH * 0.2 - puff, p.w * 0.16, capH * 0.16, -0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
     ctx.fill();
-    ctx.stroke();
     ctx.strokeStyle = '#8F3E00';
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     const m = p.x + p.w / 2;
     ctx.beginPath();
-    ctx.moveTo(m - 10, p.y + 10 - puff);
-    ctx.lineTo(m, p.y + 4 - puff);
-    ctx.lineTo(m + 10, p.y + 10 - puff);
+    ctx.moveTo(m - 9, p.y + capH * 0.5 - puff);
+    ctx.lineTo(m, p.y + capH * 0.32 - puff);
+    ctx.lineTo(m + 9, p.y + capH * 0.5 - puff);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
-  const radius = p.kind === 'membrane' ? 14 : theme === 'teeth' && p.kind === 'cell' ? 24 : 18;
+  const radius = p.kind === 'membrane' ? 12 : 16;
+
+  // Ombre portée douce au sol pour détacher la plateforme du décor
+  ctx.beginPath();
+  ctx.ellipse(p.x + p.w / 2, p.y + p.h + 7, p.w * 0.46, 8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(42, 17, 35, 0.12)';
+  ctx.fill();
+
   roundRectPath(ctx, p.x, p.y, p.w, p.h, radius);
   const g = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
-  if (p.kind === 'tunnel') {
-    if (theme === 'teeth') {
-      g.addColorStop(0, '#FFFDF7');
-      g.addColorStop(0.75, '#EFE5D5');
-      g.addColorStop(1, '#D8C7AE');
-    } else if (theme === 'food_bolus') {
-      g.addColorStop(0, '#D49A57');
-      g.addColorStop(1, '#78421B');
-    } else if (theme === 'tongue') {
-      g.addColorStop(0, '#FFBDD0');
-      g.addColorStop(1, '#CA5C81');
-    } else {
-      g.addColorStop(0, '#E8839B');
-      g.addColorStop(1, '#983155');
-    }
-  } else if (p.kind === 'membrane') {
-    if (theme === 'food_bolus') {
-      g.addColorStop(0, '#FFE4A8');
-      g.addColorStop(1, '#D18D43');
-    } else {
-      g.addColorStop(0, theme === 'teeth' ? '#FFF8EE' : '#FFF1D6');
-      g.addColorStop(1, theme === 'teeth' ? '#F2CEBD' : '#F2AE7E');
-    }
-  } else if (theme === 'teeth') {
-    g.addColorStop(0, '#FFFDF7');
-    g.addColorStop(0.28, '#F6EDE0');
-    g.addColorStop(0.32, '#F4999D');
-    g.addColorStop(1, '#C55D71');
-  } else if (theme === 'tongue') {
-    g.addColorStop(0, '#FFBFD1');
-    g.addColorStop(0.24, '#F17EA2');
-    g.addColorStop(1, '#B3436E');
-  } else if (theme === 'food_bolus') {
-    g.addColorStop(0, '#E8A85E');
-    g.addColorStop(0.24, '#C47733');
-    g.addColorStop(1, '#6E3B16');
-  } else if (
-    theme === 'esophagus_tube' ||
-    theme === 'esophagus_rapids' ||
-    theme === 'esophagus_torrent'
-  ) {
-    g.addColorStop(0, '#FFC3A6');
-    g.addColorStop(0.28, '#E0746F');
-    g.addColorStop(1, '#8D2D4E');
-  } else if (theme.startsWith('stomach_')) {
-    if (theme === 'stomach_foundry') {
-      g.addColorStop(0, '#E6A06E');
-      g.addColorStop(0.25, '#9A5434');
-      g.addColorStop(1, '#4D231A');
-    } else if (theme === 'stomach_toxic') {
-      g.addColorStop(0, '#C4B5FD');
-      g.addColorStop(0.24, '#7C3AED');
-      g.addColorStop(1, '#3B0764');
-    } else {
-      g.addColorStop(0, '#E9B3C2');
-      g.addColorStop(0.24, '#9E4C6C');
-      g.addColorStop(1, '#4A1F38');
-    }
-  } else {
-    g.addColorStop(0, '#F9C4C8');
-    g.addColorStop(0.24, '#DF6A7F');
-    g.addColorStop(1, '#8F2D51');
-  }
+  g.addColorStop(0, pal.top);
+  g.addColorStop(0.32, pal.mid);
+  g.addColorStop(1, pal.bottom);
   ctx.fillStyle = g;
   ctx.fill();
 
   ctx.save();
-  roundRectPath(ctx, p.x + 3, p.y + 3, p.w - 6, p.h - 6, Math.max(4, radius - 3));
+  roundRectPath(ctx, p.x + 2.5, p.y + 2.5, p.w - 5, p.h - 5, Math.max(4, radius - 2.5));
   ctx.clip();
-  ctx.fillStyle =
-    theme === 'teeth' ? 'rgba(255,255,255,0.65)' : theme === 'food_bolus' ? 'rgba(255,235,190,0.34)' : 'rgba(255,255,255,0.28)';
-  ctx.fillRect(p.x, p.y, p.w, 12);
-  if (p.h >= 60) {
-    if (theme === 'teeth' && p.kind === 'cell') {
-      ctx.strokeStyle = 'rgba(188, 91, 114, 0.24)';
-      ctx.lineWidth = 3;
-      for (let xx = p.x + 68; xx < p.x + p.w - 20; xx += 74) {
+
+  if (p.kind === 'tunnel') {
+    // Conduit creux : ombre interne depuis le bord supérieur
+    const shH = Math.min(74, p.h * 0.6);
+    const sh = ctx.createLinearGradient(0, p.y, 0, p.y + shH);
+    sh.addColorStop(0, 'rgba(42, 17, 35, 0.38)');
+    sh.addColorStop(1, 'rgba(42, 17, 35, 0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(p.x, p.y, p.w, shH);
+  } else {
+    // Bande supérieure nette (émail, mie, lumière) avec frontière ondulée
+    const bandH = Math.min(30, p.h * 0.34);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + p.w, p.y);
+    ctx.lineTo(p.x + p.w, p.y + bandH);
+    for (let x = p.x + p.w; x >= p.x; x -= 14) {
+      ctx.lineTo(x, p.y + bandH + Math.sin(x * 0.05) * 3.5);
+    }
+    ctx.closePath();
+    ctx.fillStyle = pal.band;
+    ctx.globalAlpha = p.kind === 'membrane' ? 0.9 : 1;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Noyaux de cellules discrets, alignés en grille régulière
+  if (p.h >= 56 && p.kind === 'cell') {
+    for (let xx = p.x + 48; xx < p.x + p.w - 30; xx += 86) {
+      for (let yy = p.y + 66; yy < p.y + Math.min(p.h - 24, 140); yy += 60) {
         ctx.beginPath();
-        ctx.moveTo(xx, p.y + 8);
-        ctx.lineTo(xx, p.y + Math.min(84, p.h * 0.3));
-        ctx.stroke();
-      }
-    } else if (theme === 'food_bolus') {
-      // Grain et bulles d'air de mie de pain
-      for (let xx = p.x + 28; xx < p.x + p.w - 20; xx += 56) {
-        ctx.fillStyle = 'rgba(92, 46, 15, 0.22)';
-        ctx.beginPath();
-        ctx.arc(xx, p.y + 36 + (xx % 28), 6 + (xx % 5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      for (let xx = p.x + 34; xx < p.x + p.w - 20; xx += 68) {
-        ctx.fillStyle = 'rgba(130, 35, 65, 0.14)';
-        ctx.beginPath();
-        ctx.ellipse(xx, p.y + 42, 19, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(xx, yy, 13, 9, 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = pal.motif;
         ctx.fill();
       }
     }
   }
   ctx.restore();
 
-  if (p.kind === 'cell' && theme !== 'teeth' && theme !== 'food_bolus') {
-    ctx.strokeStyle =
-      theme === 'tongue' ? 'rgba(255, 224, 232, 0.85)' : 'rgba(255, 210, 195, 0.72)';
-    ctx.lineWidth = theme === 'tongue' ? 4 : 2.5;
-    ctx.lineCap = 'round';
-    for (let xx = p.x + 26; xx < p.x + p.w - 26; xx += 44) {
-      const sway = Math.sin(time * 3.5 + xx * 0.04) * 3.5;
-      ctx.beginPath();
-      ctx.moveTo(xx, p.y + 1);
-      ctx.quadraticCurveTo(xx + sway * 0.6, p.y - 6, xx + sway, p.y - (theme === 'tongue' ? 8 : 10));
-      ctx.stroke();
-    }
-  }
+  // Liseré supérieur lumineux
+  ctx.beginPath();
+  ctx.moveTo(p.x + radius, p.y + 2.5);
+  ctx.lineTo(p.x + p.w - radius, p.y + 2.5);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.stroke();
 
   if (p.kind === 'tunnel') {
-    ctx.fillStyle =
-      theme === 'food_bolus' ? 'rgba(252, 211, 77, 0.85)' : 'rgba(77, 208, 196, 0.85)';
+    ctx.fillStyle = pal.accent;
     roundRectPath(ctx, p.x + 8, p.y + p.h - 9, p.w - 16, 10, 5);
     ctx.fill();
   }
 
   if (p.kind === 'mucus') {
+    // Gel gluant : bourrelets sur les bords collants
     const edges = p.stickyEdges ?? ['top'];
-    ctx.fillStyle = theme === 'food_bolus' ? '#4ADE80' : '#4DD0C4';
+    ctx.fillStyle = pal.accent;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     if (edges.includes('top')) {
-      roundRectPath(ctx, p.x + 4, p.y - 2, p.w - 8, 13, 6);
+      roundRectPath(ctx, p.x + 4, p.y - 3, p.w - 8, 14, 7);
       ctx.fill();
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x + 12, p.y + 1);
+      ctx.lineTo(p.x + p.w - 12, p.y + 1);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
     }
     if (edges.includes('bottom')) {
-      roundRectPath(ctx, p.x + 4, p.y + p.h - 11, p.w - 8, 13, 6);
+      roundRectPath(ctx, p.x + 4, p.y + p.h - 11, p.w - 8, 14, 7);
       ctx.fill();
       ctx.stroke();
     }
     if (edges.includes('left')) {
-      roundRectPath(ctx, p.x - 3, p.y + 6, 14, p.h - 12, 7);
+      roundRectPath(ctx, p.x - 4, p.y + 6, 15, p.h - 12, 7);
       ctx.fill();
       ctx.stroke();
     }
     if (edges.includes('right')) {
-      roundRectPath(ctx, p.x + p.w - 11, p.y + 6, 14, p.h - 12, 7);
+      roundRectPath(ctx, p.x + p.w - 11, p.y + 6, 15, p.h - 12, 7);
       ctx.fill();
       ctx.stroke();
     }
@@ -1258,7 +1494,7 @@ function drawPlatform(
 
   roundRectPath(ctx, p.x, p.y, p.w, p.h, radius);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -1961,67 +2197,83 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
   ctx.translate(0, -e.h * 0.5);
 
   if (e.kind === 'white_cell') {
-    const wobble = Math.sin(time * 9 + e.x * 0.05) * 2;
     const isShooter = Boolean(e.shoots);
     const tele = isShooter ? Math.max(0, Math.min(1, e.shootTelegraph ?? 0)) : 0;
 
     if (tele > 0) {
-      ctx.scale(1 + tele * 0.14, 1 - tele * 0.08);
+      ctx.scale(1 + tele * 0.12, 1 - tele * 0.06);
     }
 
-    // Petit bec/canon d'anticorps sur les globules blancs tireurs !
+    // Pointes d'anticorps rouges autour des tireurs
     if (isShooter) {
-      const nozzleX = e.dir * 20;
-      roundRectPath(ctx, nozzleX - 8, -4, 16, 11, 5);
-      ctx.fillStyle = tele > 0.25 ? '#FF5D73' : '#FFA4B2';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-
-      // Petites pointes d'anticorps rouges pour les reconnaître tout de suite
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + time * 1.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + time * 0.9;
         ctx.beginPath();
-        ctx.arc(Math.cos(a) * 22, 1 + Math.sin(a) * 18, 4.2, 0, Math.PI * 2);
+        ctx.arc(Math.cos(a) * 27, Math.sin(a) * 23, 4.4, 0, Math.PI * 2);
         ctx.fillStyle = '#FF5D73';
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = INK;
         ctx.stroke();
       }
+      // Bec canonical dans la direction de tir
+      const nozzleX = e.dir * 24;
+      roundRectPath(ctx, nozzleX - 8, -5, 16, 11, 5);
+      ctx.fillStyle = tele > 0.25 ? '#FF5D73' : '#FFA4B2';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
     }
 
-    ctx.beginPath();
-    ctx.ellipse(0, 2 + wobble * 0.4, 23, 19 - wobble * 0.3, 0, 0, Math.PI * 2);
-    ctx.fillStyle = isShooter && tele > 0.3 ? '#FFE4E8' : '#FFFFFF';
+    // Corps : globule blanc à pseudopodes ondulants
+    blobPath(ctx, 23, 19, time * 1.6 + e.x * 0.02);
+    const bodyG = ctx.createRadialGradient(-6, -8, 4, 0, 0, 30);
+    bodyG.addColorStop(0, '#FFFFFF');
+    bodyG.addColorStop(1, isShooter && tele > 0.3 ? '#FFE4E8' : '#E3F2FF');
+    ctx.fillStyle = bodyG;
     ctx.fill();
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = isShooter ? '#9B1D3B' : INK;
     ctx.stroke();
-    ctx.fillStyle = isShooter ? '#FFC2CC' : '#D3EAFF';
+
+    // Noyau bleu décentré
     ctx.beginPath();
-    ctx.ellipse(0, -3, 13, 8, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(-5, 3, 10, 8, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = isShooter ? '#FFC2CC' : '#BFDBFE';
     ctx.fill();
-    for (const ex of [-8, 8]) {
-      ctx.fillStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(42, 17, 35, 0.25)';
+    ctx.stroke();
+
+    // Yeux expressifs
+    for (const ex of [-7, 7]) {
       ctx.beginPath();
-      ctx.arc(ex + e.dir * 2, 1, 3.6, 0, Math.PI * 2);
+      ctx.arc(ex, -7, 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ex + e.dir * 1.6, -6.4, 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
       ctx.fill();
     }
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-14, isShooter ? -8 : -6);
-    ctx.lineTo(-4, isShooter ? -1 : -2);
-    ctx.moveTo(14, isShooter ? -8 : -6);
-    ctx.lineTo(4, isShooter ? -1 : -2);
+    ctx.moveTo(-13, isShooter ? -15 : -13);
+    ctx.lineTo(-4, isShooter ? -11 : -10);
+    ctx.moveTo(13, isShooter ? -15 : -13);
+    ctx.lineTo(4, isShooter ? -11 : -10);
     ctx.stroke();
 
-    // Petite bulle qui se charge devant le bec avant le tir
+    // Bulle qui se charge devant le bec avant le tir
     if (isShooter && tele > 0.1) {
       ctx.beginPath();
-      ctx.arc(e.dir * 27, 1, 2.5 + tele * 6, 0, Math.PI * 2);
+      ctx.arc(e.dir * 32, 0, 2.5 + tele * 6, 0, Math.PI * 2);
       ctx.fillStyle = '#FF758F';
       ctx.fill();
       ctx.lineWidth = 2;
@@ -2192,24 +2444,50 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
       ctx.stroke();
     }
   } else {
-    const bounce = Math.abs(Math.sin(time * 7 + e.x * 0.08)) * 4;
+    // Microbe : corps en haricot orange + flagelle ondulant
+    const bounce = Math.abs(Math.sin(time * 7 + e.x * 0.08)) * 3;
     ctx.translate(0, -bounce);
+    ctx.scale(e.dir, 1);
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    const wave = Math.sin(time * 10 + e.x * 0.1) * 4;
     ctx.beginPath();
-    ctx.ellipse(0, 2, 12, 10, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#FF9F43';
+    ctx.moveTo(-10, 3);
+    ctx.quadraticCurveTo(-20, 3 + wave, -28, -3 + wave);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-12, 6);
+    ctx.bezierCurveTo(-16, -8, -4, -14, 4, -10);
+    ctx.bezierCurveTo(14, -6, 16, 8, 6, 11);
+    ctx.bezierCurveTo(-2, 14, -8, 12, -12, 6);
+    ctx.closePath();
+    const mg = ctx.createLinearGradient(0, -12, 0, 12);
+    mg.addColorStop(0, '#FFC06B');
+    mg.addColorStop(1, '#F97316');
+    ctx.fillStyle = mg;
     ctx.fill();
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.fillStyle = '#FFF2B2';
+
     ctx.beginPath();
-    ctx.arc(-4, -2, 3, 0, Math.PI * 2);
+    ctx.ellipse(-2, -6, 5, 3, -0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-3 + e.dir, 2, 2, 0, Math.PI * 2);
-    ctx.arc(4 + e.dir, 2, 2, 0, Math.PI * 2);
-    ctx.fill();
+
+    for (const ex of [2, 9]) {
+      ctx.beginPath();
+      ctx.arc(ex, -1, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex + 0.9, -1, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+    }
   }
 
   ctx.restore();
