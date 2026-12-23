@@ -107,6 +107,62 @@ function roundRectPath(
   ctx.closePath();
 }
 
+function hash01(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// Réseau de vaisseaux sanguins en parallaxe : paroi, lumière et globules rouges
+function drawVesselNetwork(
+  ctx: CanvasRenderingContext2D,
+  vw: number,
+  vh: number,
+  state: RenderState
+) {
+  const vessels = [
+    {y: vh * 0.24, amp: 26, len: 420, thick: 26, speed: 46, offset: 0},
+    {y: vh * 0.52, amp: 34, len: 520, thick: 34, speed: 70, offset: 130},
+    {y: vh * 0.8, amp: 22, len: 380, thick: 22, speed: 56, offset: 260},
+  ];
+  const px = state.cameraX * 0.28;
+  for (const v of vessels) {
+    const shift = px + v.offset;
+    const waveY = (x: number) => v.y + Math.sin(((x + shift) / v.len) * Math.PI * 2) * v.amp;
+    ctx.beginPath();
+    for (let x = -80; x <= vw + 80; x += 24) {
+      const y = waveY(x);
+      if (x === -80) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = v.thick + 10;
+    ctx.strokeStyle = 'rgba(150, 48, 88, 0.16)';
+    ctx.stroke();
+    ctx.lineWidth = v.thick;
+    ctx.strokeStyle = 'rgba(255, 214, 205, 0.30)';
+    ctx.stroke();
+    const count = Math.ceil(vw / 150) + 2;
+    for (let k = 0; k < count; k++) {
+      const span = vw + 300;
+      const x = ((((k * 150 + state.time * v.speed - px * 1.4 + v.offset) % span) + span) % span) - 150;
+      const y = waveY(x);
+      const slope = (Math.cos(((x + shift) / v.len) * Math.PI * 2) * v.amp * Math.PI * 2) / v.len;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan(slope));
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(224, 92, 110, 0.35)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6, 3.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(150, 48, 88, 0.25)';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
 export function renderCellularLevel(
   ctx: CanvasRenderingContext2D,
   vw: number,
@@ -194,42 +250,89 @@ export function renderCellularLevel(
       ctx.fillStyle = 'rgba(255, 251, 235, 0.14)';
       ctx.fill();
     }
-    // Plan lointain : grandes molaires en silhouette douce, faible contraste
+    // Plan lointain : mur de tissu cellulaire (membranes, noyaux, organites)
     const farPx = -state.cameraX * 0.12;
-    for (let i = -1; i < Math.ceil(vw / 340) + 2; i++) {
-      const tx = farPx + i * 340 + (i % 2) * 60;
-      const tw = 150;
-      const th = 200 + (i % 3) * 30;
-      const ty = vh * 0.38 + (i % 2) * 40;
-      ctx.fillStyle = 'rgba(238, 176, 165, 0.30)';
-      roundRectPath(ctx, tx, ty, tw, th * 0.55, 46);
-      ctx.fill();
-      for (const rootX of [tx + tw * 0.24, tx + tw * 0.76]) {
-        ctx.beginPath();
-        ctx.moveTo(rootX - 22, ty + th * 0.5);
-        ctx.quadraticCurveTo(rootX - 14, ty + th * 0.95, rootX, ty + th);
-        ctx.quadraticCurveTo(rootX + 14, ty + th * 0.95, rootX + 22, ty + th * 0.5);
-        ctx.closePath();
+    const cw = 196;
+    const ch = 152;
+    const cols = Math.ceil(vw / cw) + 3;
+    const rows = Math.ceil(vh / ch) + 2;
+    for (let row = -1; row < rows; row++) {
+      for (let col = -1; col < cols; col++) {
+        const seed = col * 31 + row * 17;
+        const jx = (hash01(seed) - 0.5) * 26;
+        const jy = (hash01(seed + 7) - 0.5) * 22;
+        const cx = farPx + col * cw + cw / 2 + jx + (row % 2) * cw * 0.5;
+        const cy = row * ch + ch / 2 + jy;
+        const rx = cw * (0.36 + hash01(seed + 3) * 0.08);
+        const ry = ch * (0.34 + hash01(seed + 5) * 0.08);
+        ctx.save();
+        ctx.translate(cx, cy);
+        blobPath(ctx, rx, ry, hash01(seed + 9) * 6.28, 8);
+        ctx.fillStyle = 'rgba(255, 241, 230, 0.32)';
         ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(194, 85, 112, 0.12)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(rx * 0.18, ry * 0.1, rx * 0.34, ry * 0.3, 0.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(194, 85, 112, 0.10)';
+        ctx.fill();
+        for (let k = 0; k < 2; k++) {
+          const a = hash01(seed + 11 + k) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(
+            Math.cos(a) * rx * 0.55,
+            Math.sin(a) * ry * 0.55,
+            4 + hash01(seed + 13 + k) * 3,
+            0,
+            Math.PI * 2
+          );
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.fill();
+        }
+        ctx.restore();
       }
     }
-    // Plan médian : cellules flottantes avec noyau, plus nettes
-    const midPx = -state.cameraX * 0.28;
-    for (let i = -1; i < Math.ceil(vw / 260) + 2; i++) {
-      const cx = midPx + i * 260 + (i % 2) * 90;
-      const cy = 150 + ((i * 137) % Math.max(160, vh - 320)) + Math.sin(time * 0.7 + i) * 10;
-      const r = 30 + (i % 3) * 8;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(194, 85, 112, 0.14)';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(cx + r * 0.15, cy, r * 0.42, r * 0.34, 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(194, 85, 112, 0.12)';
-      ctx.fill();
+    // Réseau de vaisseaux sanguins avec globules rouges en circulation
+    drawVesselNetwork(ctx, vw, vh, state);
+    // Organites flottants : mitochondries et vésicules
+    for (let i = 0; i < 8; i++) {
+      const ox =
+        ((((i * 263 - state.cameraX * 0.34 + time * 8) % (vw + 200)) + (vw + 200)) %
+          (vw + 200)) -
+        100;
+      const oy = 90 + ((i * 149) % Math.max(160, vh - 200)) + Math.sin(time * 0.6 + i * 2) * 12;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(Math.sin(time * 0.4 + i) * 0.5 + i);
+      if (i % 3 === 0) {
+        // Vésicule
+        ctx.beginPath();
+        ctx.arc(0, 0, 9 + (i % 2) * 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(194, 85, 112, 0.16)';
+        ctx.stroke();
+      } else {
+        // Mitochondrie : corps en haricot avec crêtes
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 20, 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 214, 165, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(194, 120, 85, 0.25)';
+        ctx.stroke();
+        ctx.beginPath();
+        for (let k = -2; k <= 2; k++) {
+          ctx.moveTo(k * 6 - 2, -6);
+          ctx.quadraticCurveTo(k * 6 + 3, 0, k * 6 - 2, 6);
+        }
+        ctx.strokeStyle = 'rgba(194, 120, 85, 0.3)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   } else if (theme === 'tongue') {
     const px = -state.cameraX * 0.18;
@@ -702,57 +805,113 @@ function drawAcidPool(ctx: CanvasRenderingContext2D, pool: AcidPool, time: numbe
 
 function drawSalivaZone(ctx: CanvasRenderingContext2D, z: SalivaZone, time: number) {
   ctx.save();
-  ctx.beginPath();
   const topY = z.y;
-  const botY = z.y + z.h;
+  const depth = z.h + 34; // volume visible qui s'enfonce dans le tissu
+  const botY = topY + depth;
+  const steps = Math.max(10, Math.floor(z.w / 22));
+  const surfaceY = (x: number) =>
+    topY + Math.sin(time * 5.5 + x * 0.05) * 2.8 + Math.sin(time * 3.1 + x * 0.11) * 1.6;
+
+  // Corps du liquide translucide : le tissu se devine en dessous
+  ctx.beginPath();
   ctx.moveTo(z.x, botY);
-  const steps = Math.max(8, Math.floor(z.w / 26));
   for (let i = 0; i <= steps; i++) {
     const x = z.x + (i / steps) * z.w;
-    const wave = Math.sin(time * 7.2 + x * 0.065) * 2.6;
-    ctx.lineTo(x, topY + wave);
+    ctx.lineTo(x, surfaceY(x));
   }
   ctx.lineTo(z.x + z.w, botY);
   ctx.closePath();
-
   const g = ctx.createLinearGradient(0, topY - 4, 0, botY);
-  g.addColorStop(0, 'rgba(224, 252, 255, 0.94)');
-  g.addColorStop(0.35, 'rgba(94, 234, 212, 0.86)');
-  g.addColorStop(1, 'rgba(20, 184, 166, 0.72)');
+  g.addColorStop(0, 'rgba(224, 252, 255, 0.60)');
+  g.addColorStop(0.3, 'rgba(94, 234, 212, 0.55)');
+  g.addColorStop(1, 'rgba(13, 148, 136, 0.68)');
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = '#0F766E';
+
+  // Vague arrière plus claire pour la profondeur
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const x = z.x + (i / steps) * z.w;
+    const y = surfaceY(x) - 4 + Math.sin(time * 4 + x * 0.07) * 1.5;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
   ctx.stroke();
 
-  // Petits chevrons de glissade qui défilent vers la droite
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.lineWidth = 2.8;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const spacing = 58;
-  const offset = (time * 120) % spacing;
-  for (let x = z.x + offset; x < z.x + z.w - 14; x += spacing) {
-    const cy = topY + z.h * 0.52;
+  // Ligne de surface : mousse blanc cassé
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const x = z.x + (i / steps) * z.w;
+    if (i === 0) ctx.moveTo(x, surfaceY(x));
+    else ctx.lineTo(x, surfaceY(x));
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // Contour bas et latéraux discrets
+  ctx.beginPath();
+  ctx.moveTo(z.x, topY);
+  ctx.lineTo(z.x, botY);
+  ctx.lineTo(z.x + z.w, botY);
+  ctx.lineTo(z.x + z.w, topY);
+  ctx.strokeStyle = 'rgba(15, 118, 110, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Bulles qui montent dans le volume et éclatent en surface
+  const bubbles = Math.min(14, Math.max(3, Math.floor(z.w / 70)));
+  for (let i = 0; i < bubbles; i++) {
+    const bx = z.x + ((i + 0.5) / bubbles) * z.w + Math.sin(time * 1.8 + i * 2) * 8;
+    const cyc = (time * 0.55 + i * 0.37) % 1;
+    const by = botY - 6 - cyc * (depth - 14);
+    const r = 2 + (i % 3);
     ctx.beginPath();
-    ctx.moveTo(x - 6, cy - 4.5);
-    ctx.lineTo(x + 2, cy);
-    ctx.lineTo(x - 6, cy + 4.5);
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(15, 118, 110, 0.5)';
+    ctx.stroke();
+    if (cyc > 0.92) {
+      const t = (cyc - 0.92) / 0.08;
+      ctx.beginPath();
+      ctx.arc(bx, topY - 2, 2 + t * 5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.8 * (1 - t)})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  }
+
+  // Reflets de surface qui défilent avec le courant
+  const spacing = 92;
+  const offset = (time * 90) % spacing;
+  for (let x = z.x + offset; x < z.x + z.w - 20; x += spacing) {
+    const y = surfaceY(x) + 6;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y);
+    ctx.quadraticCurveTo(x, y - 3, x + 10, y);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
     ctx.stroke();
   }
 
-  // Petites bulles brillantes
-  const bubbles = Math.min(12, Math.max(2, Math.floor(z.w / 85)));
-  for (let i = 0; i < bubbles; i++) {
-    const bx = z.x + ((i + 0.45) / bubbles) * z.w + Math.sin(time * 2.5 + i) * 6;
-    const cyc = (time * 0.9 + i * 0.61) % 1;
-    const by = topY - cyc * 14;
+  // Chevrons de glissade discrets au centre du volume
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  const chevSpacing = 64;
+  const chevOffset = (time * 120) % chevSpacing;
+  for (let x = z.x + chevOffset; x < z.x + z.w - 14; x += chevSpacing) {
+    const cy = topY + z.h * 0.55;
     ctx.beginPath();
-    ctx.arc(bx, by, 2.5 + (i % 2) * 1.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fill();
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = '#0F766E';
+    ctx.moveTo(x - 6, cy - 4);
+    ctx.lineTo(x + 2, cy);
+    ctx.lineTo(x - 6, cy + 4);
     ctx.stroke();
   }
   ctx.restore();
@@ -1404,13 +1563,56 @@ function drawPlatform(
   ctx.clip();
 
   if (p.kind === 'tunnel') {
-    // Conduit creux : ombre interne depuis le bord supérieur
-    const shH = Math.min(74, p.h * 0.6);
-    const sh = ctx.createLinearGradient(0, p.y, 0, p.y + shH);
-    sh.addColorStop(0, 'rgba(42, 17, 35, 0.38)');
-    sh.addColorStop(1, 'rgba(42, 17, 35, 0)');
-    ctx.fillStyle = sh;
-    ctx.fillRect(p.x, p.y, p.w, shH);
+    // Tube / vaisseau : lumière interne creuse avec anneaux de paroi
+    const wall = 9;
+    const lx = p.x + wall;
+    const ly = p.y + wall;
+    const lw = p.w - wall * 2;
+    const lh = p.h - wall * 2;
+    if (lw > 8 && lh > 8) {
+      roundRectPath(ctx, lx, ly, lw, lh, Math.max(4, radius - wall));
+      const lg = ctx.createLinearGradient(0, ly, 0, ly + lh);
+      lg.addColorStop(0, 'rgba(42, 17, 35, 0.5)');
+      lg.addColorStop(0.5, 'rgba(42, 17, 35, 0.22)');
+      lg.addColorStop(1, 'rgba(42, 17, 35, 0.38)');
+      ctx.fillStyle = lg;
+      ctx.fill();
+      const lsh = ctx.createLinearGradient(lx, 0, lx + 22, 0);
+      lsh.addColorStop(0, 'rgba(42, 17, 35, 0.35)');
+      lsh.addColorStop(1, 'rgba(42, 17, 35, 0)');
+      ctx.fillStyle = lsh;
+      ctx.fillRect(lx, ly, 22, lh);
+      const rsh = ctx.createLinearGradient(lx + lw, 0, lx + lw - 22, 0);
+      rsh.addColorStop(0, 'rgba(42, 17, 35, 0.35)');
+      rsh.addColorStop(1, 'rgba(42, 17, 35, 0)');
+      ctx.fillStyle = rsh;
+      ctx.fillRect(lx + lw - 22, ly, 22, lh);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 3;
+      for (let xx = lx + 30; xx < lx + lw - 10; xx += 46) {
+        ctx.beginPath();
+        ctx.moveTo(xx, ly + 4);
+        ctx.quadraticCurveTo(xx + 8, ly + lh / 2, xx, ly + lh - 4);
+        ctx.stroke();
+      }
+      const flowCount = Math.max(1, Math.floor(lw / 120));
+      for (let k = 0; k < flowCount; k++) {
+        const span = lw + 40;
+        const fx = lx - 20 + ((((k * 120 + time * 46) % span) + span) % span);
+        const fy = ly + lh * (0.35 + 0.3 * hash01(k + p.x));
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 214, 205, 0.5)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4, 2.4, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(150, 48, 88, 0.35)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
   } else {
     // Bande supérieure nette (émail, mie, lumière) avec frontière ondulée
     const bandH = Math.min(30, p.h * 0.34);
@@ -1440,6 +1642,26 @@ function drawPlatform(
     }
   }
   ctx.restore();
+
+  if (p.kind === 'cell' && p.h >= 56) {
+    // Membrane plasmique : double couche de phospholipides en surface
+    const bandH = Math.min(30, p.h * 0.34);
+    const y1 = p.y + bandH * 0.45;
+    ctx.strokeStyle = pal.motif;
+    ctx.lineWidth = 1.6;
+    for (const yy of [y1, y1 + 8]) {
+      ctx.beginPath();
+      ctx.moveTo(p.x + 6, yy);
+      ctx.lineTo(p.x + p.w - 6, yy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.motif;
+    for (let xx = p.x + 12; xx < p.x + p.w - 8; xx += 16) {
+      ctx.beginPath();
+      ctx.arc(xx, y1 + 4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // Liseré supérieur lumineux
   ctx.beginPath();
@@ -1496,6 +1718,21 @@ function drawPlatform(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.5;
   ctx.stroke();
+
+  if (p.kind === 'cell' && p.h >= 100) {
+    // Sous-face de tissu organique : bourrelets arrondis sous la plateforme
+    for (let xx = p.x + 46; xx < p.x + p.w - 30; xx += 96) {
+      ctx.beginPath();
+      ctx.ellipse(xx, p.y + p.h - 4, 30, 12, 0, 0, Math.PI);
+      ctx.fillStyle = pal.bottom;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(xx, p.y + p.h - 4, 30, 12, 0, 0, Math.PI);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
@@ -1833,17 +2070,32 @@ function drawBolusTrapOverlay(
 
 function drawPearl(ctx: CanvasRenderingContext2D, p: BiomassPearl, time: number) {
   const bob = Math.sin(time * 4 + p.x * 0.03) * 3;
+  const cy = p.y + bob;
   ctx.save();
+  const glow = ctx.createRadialGradient(p.x, cy, 2, p.x, cy, 18);
+  glow.addColorStop(0, 'rgba(255, 224, 102, 0.45)');
+  glow.addColorStop(1, 'rgba(255, 224, 102, 0)');
+  ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(p.x, p.y + bob, 8.2, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFE066';
+  ctx.arc(p.x, cy, 18, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 2.6;
+  const g = ctx.createRadialGradient(p.x - 2.5, cy - 3, 1, p.x, cy, 9);
+  g.addColorStop(0, '#FFF7D6');
+  g.addColorStop(1, '#FFC93C');
+  ctx.beginPath();
+  ctx.arc(p.x, cy, 8.2, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 2.4;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.arc(p.x - 2.3, p.y + bob - 2.3, 2.3, 0, Math.PI * 2);
+  ctx.arc(p.x + 1.5, cy + 1.5, 2.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#F59E0B';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(p.x - 2.6, cy - 2.8, 2, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.fill();
   ctx.restore();
 }
@@ -2281,166 +2533,186 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
       ctx.stroke();
     }
   } else if (e.kind === 'lymphocyte') {
-    ctx.beginPath();
-    ctx.arc(0, 0, 20, 0, Math.PI * 2);
-    ctx.fillStyle = '#8FE3FF';
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3 + time * 1.2;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * 20, Math.sin(a) * 20, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#48B5E8';
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(-6, -2, 5, 0, Math.PI * 2);
-    ctx.arc(6, -2, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-6 + e.dir * 1.5, -2, 2.5, 0, Math.PI * 2);
-    ctx.arc(6 + e.dir * 1.5, -2, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-7, 8);
-    ctx.lineTo(7, 8);
-    ctx.stroke();
-  } else if (e.kind === 'lysosome') {
-    const shake = e.state === 'warn' ? Math.sin(time * 48) * 3 : 0;
-    ctx.translate(shake, 0);
-    ctx.beginPath();
-    ctx.moveTo(0, -24);
-    ctx.bezierCurveTo(22, -10, 22, 20, 0, 22);
-    ctx.bezierCurveTo(-22, 20, -22, -10, 0, -24);
-    ctx.closePath();
-    ctx.fillStyle = '#D66BFF';
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(-7, 0, 5, 0, Math.PI * 2);
-    ctx.arc(7, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-7, 1, 2.5, 0, Math.PI * 2);
-    ctx.arc(7, 1, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(-12, -7);
-    ctx.lineTo(-3, -3);
-    ctx.moveTo(12, -7);
-    ctx.lineTo(3, -3);
-    ctx.stroke();
-  } else if (e.kind === 'spore') {
-    const pulse = 1 + Math.sin(time * 5 + e.timer) * 0.08;
-    ctx.scale(pulse, pulse);
-    ctx.beginPath();
-    ctx.arc(0, 0, 17, 0, Math.PI * 2);
-    ctx.fillStyle = '#A855F7';
+    // Lymphocyte : amibe à pseudopodes avec gros noyau
+    blobPath(ctx, 21, 21, time * 2 + e.x * 0.03, 7);
+    const lg = ctx.createRadialGradient(-6, -6, 3, 0, 0, 26);
+    lg.addColorStop(0, '#DFF6FF');
+    lg.addColorStop(1, '#48B5E8');
+    ctx.fillStyle = lg;
     ctx.fill();
     ctx.lineWidth = 3.2;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + time * 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 10, 8, 0.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#0E7490';
+    ctx.fill();
+    for (const ex of [-6, 6]) {
       ctx.beginPath();
-      ctx.arc(Math.cos(a) * 16, Math.sin(a) * 16, 4.8, 0, Math.PI * 2);
+      ctx.arc(ex, -8, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ex + e.dir, -8, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+    }
+  } else if (e.kind === 'lysosome') {
+    // Lysosome : vésicule digestive avec granules enzymatiques
+    const shake = e.state === 'warn' ? Math.sin(time * 48) * 3 : 0;
+    ctx.translate(shake, 0);
+    blobPath(ctx, 22, 22, 1.3, 8);
+    const lg = ctx.createRadialGradient(-6, -8, 3, 0, 0, 28);
+    lg.addColorStop(0, '#F3D9FF');
+    lg.addColorStop(1, '#A855F7');
+    ctx.fillStyle = lg;
+    ctx.fill();
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + time * 0.8;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 11, Math.sin(a) * 10 + 5, 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#7E22CE';
+      ctx.fill();
+    }
+    for (const ex of [-7, 7]) {
+      ctx.beginPath();
+      ctx.arc(ex, -6, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex, -5, 2, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, -13);
+    ctx.lineTo(-4, -10);
+    ctx.moveTo(12, -13);
+    ctx.lineTo(4, -10);
+    ctx.stroke();
+  } else if (e.kind === 'spore') {
+    // Spore : vésicule épineuse pulsatile
+    const pulse = 1 + Math.sin(time * 5 + e.timer) * 0.07;
+    ctx.scale(pulse, pulse);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + time * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - 0.16) * 15, Math.sin(a - 0.16) * 15);
+      ctx.lineTo(Math.cos(a) * 25, Math.sin(a) * 25);
+      ctx.lineTo(Math.cos(a + 0.16) * 15, Math.sin(a + 0.16) * 15);
+      ctx.closePath();
       ctx.fillStyle = i % 2 === 0 ? '#C084FC' : '#A3E635';
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.strokeStyle = INK;
       ctx.stroke();
     }
-    ctx.fillStyle = '#ECFCCB';
     ctx.beginPath();
-    ctx.arc(-5, -2, 3.6, 0, Math.PI * 2);
-    ctx.arc(5, -2, 3.6, 0, Math.PI * 2);
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    const sg = ctx.createRadialGradient(-5, -5, 2, 0, 0, 18);
+    sg.addColorStop(0, '#E9D5FF');
+    sg.addColorStop(1, '#A855F7');
+    ctx.fillStyle = sg;
     ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-5, -2, 1.8, 0, Math.PI * 2);
-    ctx.arc(5, -2, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    for (const ex of [-5, 5]) {
+      ctx.beginPath();
+      ctx.arc(ex, -2, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ECFCCB';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex, -2, 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+    }
   } else if (e.kind === 'helicobacter') {
-    // Bactérie spirale blindée avec flagelles !
+    // Helicobacter : corps spiralé en spires avec flagelles
     const dir = e.dir || 1;
     ctx.scale(dir, 1);
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     for (const fy of [-6, 0, 6]) {
       const wave = Math.sin(time * 14 + fy) * 4;
       ctx.beginPath();
-      ctx.moveTo(-22, fy);
-      ctx.quadraticCurveTo(-31, fy + wave, -38, fy - wave * 0.6);
+      ctx.moveTo(-20, fy);
+      ctx.quadraticCurveTo(-30, fy + wave, -38, fy - wave * 0.6);
       ctx.stroke();
     }
-    roundRectPath(ctx, -23, -15, 46, 30, 15);
-    ctx.fillStyle = '#FB923C';
+    for (let i = 0; i < 3; i++) {
+      const sx = -12 + i * 12;
+      ctx.beginPath();
+      ctx.ellipse(sx, 0, 8, 15, 0, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 === 0 ? '#FB923C' : '#FDBA74';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(14, -4, 4.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.strokeStyle = '#9A3412';
-    ctx.lineWidth = 4;
-    for (const sx of [-9, 1, 11]) {
-      ctx.beginPath();
-      ctx.moveTo(sx, -11);
-      ctx.lineTo(sx - 5, 11);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(10, -4, 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(15.5, -4, 2.2, 0, Math.PI * 2);
     ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(11.5, -4, 2.2, 0, Math.PI * 2);
     ctx.fill();
   } else if (e.kind === 'pepsin_blob') {
+    // Pepsine : goutte d'acide pointed avec bec cracheur
     const tele = Math.max(0, Math.min(1, e.shootTelegraph ?? 0));
-    ctx.scale(1 + tele * 0.14, 1 - tele * 0.08);
+    ctx.scale(1 + tele * 0.12, 1 - tele * 0.06);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 21, 19, 0, 0, Math.PI * 2);
-    ctx.fillStyle = tele > 0.2 ? '#D9F99D' : '#84CC16';
+    ctx.moveTo(0, -26);
+    ctx.bezierCurveTo(14, -12, 22, -2, 22, 6);
+    ctx.bezierCurveTo(22, 18, 12, 24, 0, 24);
+    ctx.bezierCurveTo(-12, 24, -22, 18, -22, 6);
+    ctx.bezierCurveTo(-22, -2, -14, -12, 0, -26);
+    ctx.closePath();
+    const pg = ctx.createLinearGradient(0, -26, 0, 24);
+    pg.addColorStop(0, tele > 0.2 ? '#ECFCCB' : '#D9F99D');
+    pg.addColorStop(1, '#65A30D');
+    ctx.fillStyle = pg;
     ctx.fill();
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3.4;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    // Bec cracheur d'acide
-    roundRectPath(ctx, e.dir * 18 - 7, -4, 14, 10, 4);
+    roundRectPath(ctx, e.dir * 18 - 7, 0, 14, 10, 4);
     ctx.fillStyle = '#A855F7';
     ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(-6, -3, 4.5, 0, Math.PI * 2);
-    ctx.arc(6, -3, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-6 + e.dir * 1.5, -3, 2.2, 0, Math.PI * 2);
-    ctx.arc(6 + e.dir * 1.5, -3, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    for (const ex of [-7, 7]) {
+      ctx.beginPath();
+      ctx.arc(ex, 2, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex + e.dir * 1.4, 2, 2, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+    }
     if (tele > 0.1) {
       ctx.beginPath();
-      ctx.arc(e.dir * 27, 1, 3 + tele * 6, 0, Math.PI * 2);
+      ctx.arc(e.dir * 28, 5, 3 + tele * 6, 0, Math.PI * 2);
       ctx.fillStyle = '#C084FC';
       ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = INK;
       ctx.stroke();
     }
   } else {
@@ -2545,25 +2817,44 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, time: numb
 
 function drawCheckpoint(ctx: CanvasRenderingContext2D, cp: Checkpoint, active: boolean, time: number) {
   ctx.save();
-  roundRectPath(ctx, cp.x - 5, cp.y - 54, 10, 56, 5);
-  ctx.fillStyle = '#FFE4D6';
+  roundRectPath(ctx, cp.x - 4, cp.y - 54, 8, 56, 4);
+  const pg = ctx.createLinearGradient(cp.x - 4, 0, cp.x + 4, 0);
+  pg.addColorStop(0, '#FFF4EC');
+  pg.addColorStop(1, '#E8CFC8');
+  ctx.fillStyle = pg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.6;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  const pulse = active ? 1 + Math.sin(time * 4.5) * 0.1 : 1;
-  ctx.translate(cp.x, cp.y - 58);
+  const pulse = active ? 1 + Math.sin(time * 4.5) * 0.08 : 1;
+  ctx.translate(cp.x, cp.y - 60);
   ctx.scale(pulse, pulse);
-  ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
-  ctx.fillStyle = active ? '#5CE67A' : '#FFD6D6';
+  if (active) {
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+    glow.addColorStop(0, 'rgba(92, 230, 122, 0.5)');
+    glow.addColorStop(1, 'rgba(92, 230, 122, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  blobPath(ctx, 13, 13, time * 1.5, 7);
+  const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
+  if (active) {
+    bg.addColorStop(0, '#D9FBE7');
+    bg.addColorStop(1, '#5CE67A');
+  } else {
+    bg.addColorStop(0, '#FFFFFF');
+    bg.addColorStop(1, '#FFD6D6');
+  }
+  ctx.fillStyle = bg;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.arc(-4, -4, 4, 0, Math.PI * 2);
+  ctx.arc(2, 2, 3.4, 0, Math.PI * 2);
+  ctx.fillStyle = active ? '#15803D' : '#E8486B';
   ctx.fill();
   ctx.restore();
 }
@@ -2571,27 +2862,40 @@ function drawCheckpoint(ctx: CanvasRenderingContext2D, cp: Checkpoint, active: b
 function drawSign(ctx: CanvasRenderingContext2D, sign: AnatomySign, time: number) {
   ctx.save();
   roundRectPath(ctx, sign.x - 5, sign.y - 52, 10, 54, 4);
-  ctx.fillStyle = '#C97C5D';
+  const pg = ctx.createLinearGradient(sign.x - 5, 0, sign.x + 5, 0);
+  pg.addColorStop(0, '#E8A87C');
+  pg.addColorStop(1, '#B96A45');
+  ctx.fillStyle = pg;
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  ctx.translate(sign.x, sign.y - 56);
+  ctx.translate(sign.x, sign.y - 58);
   ctx.rotate(Math.sin(time * 1.5 + sign.x) * 0.02);
-  roundRectPath(ctx, -26, -20, 52, 36, 9);
-  ctx.fillStyle = '#FFF4EC';
+  roundRectPath(ctx, -26, -16, 54, 38, 10);
+  ctx.fillStyle = 'rgba(42, 17, 35, 0.18)';
+  ctx.fill();
+  roundRectPath(ctx, -28, -22, 56, 38, 10);
+  const bg = ctx.createLinearGradient(0, -22, 0, 16);
+  bg.addColorStop(0, '#FFFDF8');
+  bg.addColorStop(1, '#FFE9D9');
+  ctx.fillStyle = bg;
   ctx.fill();
   ctx.lineWidth = 3.2;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  roundRectPath(ctx, -22, -16, 44, 9, 4);
+  roundRectPath(ctx, -23, -17, 46, 11, 5);
   ctx.fillStyle = sign.color;
   ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-15, -11.5, 3.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
   ctx.fillStyle = INK;
-  roundRectPath(ctx, -16, 0, 32, 4, 2);
+  roundRectPath(ctx, -18, 0, 36, 4, 2);
   ctx.fill();
   ctx.fillStyle = '#7C4B5E';
-  roundRectPath(ctx, -16, 7, 22, 4, 2);
+  roundRectPath(ctx, -18, 7, 26, 4, 2);
   ctx.fill();
   ctx.restore();
 }
@@ -2610,11 +2914,24 @@ function drawNPC(ctx: CanvasRenderingContext2D, npc: BacteriaNPC, time: number) 
     ctx.quadraticCurveTo(side * 28, 8 + wave, side * 32, 14 + wave * 0.5);
     ctx.stroke();
   }
-  roundRectPath(ctx, -22, -26, 44, 52, 22);
+  blobPath(ctx, 23, 27, time * 1.2 + npc.x * 0.01, 8);
   ctx.fillStyle = npc.color;
+  ctx.fill();
+  const ng = ctx.createRadialGradient(-8, -12, 3, 0, 0, 36);
+  ng.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  ng.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
+  ng.addColorStop(1, 'rgba(42, 17, 35, 0.18)');
+  ctx.fillStyle = ng;
   ctx.fill();
   ctx.lineWidth = 3.5;
   ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-8, 14);
+  ctx.bezierCurveTo(-2, 8, 4, 20, 10, 12);
+  ctx.strokeStyle = npc.accentColor;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
   ctx.stroke();
   if (npc.hat === 'beret') {
     ctx.fillStyle = npc.accentColor;

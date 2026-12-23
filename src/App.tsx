@@ -220,7 +220,7 @@ export default function App() {
 
           {/* Barre supérieure ultra sobre */}
           <div className="relative z-10 w-full max-w-5xl flex items-center justify-between gap-3">
-            <span className="font-display text-xs sm:text-sm font-bold text-[#FFF4EC] drop-shadow-[0_2px_0_#2A1123] tabular-nums">
+            <span className="rounded-full bg-[#2A1123]/45 px-3 py-1.5 font-display text-xs sm:text-sm font-bold text-[#FFF4EC] tabular-nums backdrop-blur-sm">
               {hud.dnaCount}/{hud.totalDna} ADN · {hud.esophagusDoneCount}/{hud.esophagusTotalCount} Œso · {hud.stomachDoneCount}/{hud.stomachTotalCount} Estomac · {hud.allCollectedGifts.length}/34 trésors
             </span>
             <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export default function App() {
       {inGameplay && (
         <header className="pointer-events-none fixed top-0 inset-x-0 z-30 flex items-start justify-between gap-2 px-3 pt-safe pl-safe pr-safe">
           <div className="pointer-events-auto flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 rounded-2xl border-[3px] border-[#2A1123] bg-[#FFF4EC]/95 px-2.5 py-1.5 comic-shadow-sm">
+            <div className="hud-panel flex items-center gap-2 rounded-2xl border-[3px] border-[#2A1123] px-2.5 py-1.5 comic-shadow-sm">
               {/* Vies restantes (mini icône Gloop + compteur) */}
               <div
                 className="flex items-center gap-1 shrink-0"
@@ -350,7 +350,7 @@ export default function App() {
                   <span className="w-[3px] h-[3.5px] rounded-full bg-[#0B2B66]" />
                   <span className="w-[3px] h-[3.5px] rounded-full bg-[#0B2B66]" />
                 </span>
-                <span className="font-display text-xs sm:text-sm font-bold text-[#2A1123] tabular-nums">
+                <span className="hud-pill rounded-lg bg-[#5CE67A]/35 px-1.5 py-0.5 font-display text-xs sm:text-sm font-bold text-[#2A1123] tabular-nums">
                   ×{hud.lives}
                 </span>
               </div>
@@ -362,9 +362,9 @@ export default function App() {
                 {Array.from({length: hud.maxHp}).map((_, i) => (
                   <Heart
                     key={i}
-                    className={`w-4 h-4 stroke-[2.5] ${
+                    className={`w-4 h-4 stroke-[2.5] drop-shadow-[0_1px_0_rgba(42,17,35,0.4)] ${
                       i < hud.hp
-                        ? 'fill-[#E8486B] text-[#2A1123]'
+                        ? `fill-[#E8486B] text-[#2A1123] ${hud.hp === 1 ? 'hud-heart-low' : ''}`
                         : 'fill-[#E8CFC8] text-[#7C4B5E]'
                     }`}
                   />
@@ -390,14 +390,14 @@ export default function App() {
                         ? 'bg-[#FFFFFF]'
                         : hud.air < 0.25
                         ? 'bg-[#FF5D73]'
-                        : 'bg-[#38BDF8]'
+                        : 'bg-gradient-to-r from-[#7DD3FC] to-[#0EA5E9]'
                     }`}
                   />
                 </div>
               </div>
 
               <span className="text-[#2A1123]/25 font-bold" aria-hidden="true">·</span>
-              <span className="flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-[#2A1123] tabular-nums">
+              <span className="hud-pill flex items-center gap-1 rounded-lg bg-[#FF9F43]/25 px-1.5 py-0.5 font-display text-xs sm:text-sm font-bold text-[#2A1123] tabular-nums">
                 <Bug className="w-3.5 h-3.5 fill-[#FF9F43] text-[#2A1123]" />
                 {hud.microbesCount}
               </span>
@@ -410,18 +410,30 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#2A1123] bg-[#2A1123]/80 px-2 py-1 w-[198px] sm:w-[235px]">
-              <span className="font-display text-[10px] font-bold text-[#FFF4EC] shrink-0">
+              <span
+                className="hud-pill rounded-md px-1.5 py-0.5 font-display text-[10px] font-bold text-[#2A1123] shrink-0"
+                style={{
+                  backgroundColor:
+                    hud.organId === 'stomach'
+                      ? '#A3E635'
+                      : hud.organId === 'esophagus'
+                        ? '#FF9F43'
+                        : '#5CE67A',
+                }}
+              >
                 {hud.worldLabel}
               </span>
               <div className="relative flex-1 h-2 rounded-full bg-white/25 overflow-hidden">
                 <div
                   style={{width: `${Math.round(hud.progress * 100)}%`}}
-                  className={`h-full rounded-full transition-[width] duration-150 ${
+                  className={`hud-progress-stripes h-full rounded-full transition-[width] duration-150 ${
                     hud.finishKind === 'dna'
-                      ? 'bg-[#C084FC]'
+                      ? 'bg-gradient-to-r from-[#C084FC] to-[#7C3AED]'
                       : hud.finishKind === 'bolus_trap' || hud.finishKind === 'bolus_exit'
-                      ? 'bg-[#FBBF24]'
-                      : 'bg-[#38BDF8]'
+                        ? 'bg-gradient-to-r from-[#FCD34D] to-[#D97706]'
+                        : hud.finishKind === 'stomach_exit'
+                          ? 'bg-gradient-to-r from-[#A3E635] to-[#15803D]'
+                          : 'bg-gradient-to-r from-[#7DD3FC] to-[#0284C7]'
                   }`}
                 />
               </div>

@@ -117,3 +117,56 @@
 .pr-safe {
   padding-right: max(env(safe-area-inset-right), 0.75rem);
 }
+
+.hud-panel {
+  background: linear-gradient(180deg, #fffbf4 0%, #ffe9d9 100%);
+}
+
+.hud-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+@keyframes hudStripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 24px 0;
+  }
+}
+
+.hud-progress-stripes {
+  background-image: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.28) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.28) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 24px 24px;
+  animation: hudStripes 0.7s linear infinite;
+}
+
+@keyframes heartBeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+.hud-heart-low {
+  animation: heartBeat 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-progress-stripes,
+  .hud-heart-low {
+    animation: none;
+  }
+}
