@@ -1,0 +1,6 @@
+{
+  "name": "GLOOP : Opération Estomac",
+  "description": "Jeu de plateforme 2D cartoon et éducatif (PWA) où un slime extraterrestre explore l'estomac humain en changeant de forme.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

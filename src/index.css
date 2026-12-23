@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
+  --color-ink: #2A1123;
+  --color-coral: #F48C86;
+  --color-berry: #C94B5E;
+  --color-plum: #7C2641;
+  --color-cream: #FFF4EC;
+  --color-peach: #F9A98D;
+  --color-mucus: #4DD0C4;
+  --color-slime-liquid: #5CE67A;
+  --color-slime-sticky: #B46BF5;
+  --color-slime-bubble: #52D1FF;
+  --color-acid: #D8F53E;
+  --color-orb: #FFC93C;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.comic-shadow {
+  box-shadow: 0 4px 0 #2A1123;
+}
+
+.comic-shadow-sm {
+  box-shadow: 0 3px 0 #2A1123;
+}
+
+.comic-shadow-lg {
+  box-shadow: 0 6px 0 #2A1123;
+}
+
+.comic-press:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #2A1123;
+}
+
+.text-stroke-ink {
+  -webkit-text-stroke: 2px #2A1123;
+  paint-order: stroke fill;
+}
+
+.text-stroke-ink-lg {
+  -webkit-text-stroke: 6px #2A1123;
+  paint-order: stroke fill;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.4s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-pop-in {
+    animation: none;
+  }
+}
+
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0.5rem);
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+
+.pl-safe {
+  padding-left: max(env(safe-area-inset-left), 0.75rem);
+}
+
+.pr-safe {
+  padding-right: max(env(safe-area-inset-right), 0.75rem);
+}

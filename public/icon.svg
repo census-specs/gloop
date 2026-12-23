@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#F48C86"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="#C94B5E" stroke="#2A1123" stroke-width="20"/>
+  <circle cx="110" cy="120" r="24" fill="#FFC93C" opacity="0.85" stroke="#2A1123" stroke-width="8"/>
+  <circle cx="408" cy="135" r="18" fill="#D8F53E" opacity="0.9" stroke="#2A1123" stroke-width="8"/>
+  <circle cx="385" cy="390" r="26" fill="#4DD0C4" opacity="0.85" stroke="#2A1123" stroke-width="8"/>
+  <!-- Antennas -->
+  <path d="M188 188 Q162 128 134 142" fill="none" stroke="#2A1123" stroke-width="24" stroke-linecap="round"/>
+  <path d="M188 188 Q162 128 134 142" fill="none" stroke="#5CE67A" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="130" cy="142" r="20" fill="#5CE67A" stroke="#2A1123" stroke-width="12"/>
+  <path d="M324 188 Q350 128 378 142" fill="none" stroke="#2A1123" stroke-width="24" stroke-linecap="round"/>
+  <path d="M324 188 Q350 128 378 142" fill="none" stroke="#5CE67A" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="382" cy="142" r="20" fill="#5CE67A" stroke="#2A1123" stroke-width="12"/>
+  <!-- Slime Body -->
+  <path d="M126 286 C126 196 184 156 256 156 C328 156 386 196 386 286 C386 332 368 372 342 380 C320 386 310 356 288 362 C266 368 256 392 232 384 C208 376 202 350 180 358 C158 366 126 338 126 286 Z" fill="#5CE67A" stroke="#2A1123" stroke-width="16" stroke-linejoin="round"/>
+  <!-- Highlight -->
+  <ellipse cx="206" cy="206" rx="34" ry="18" transform="rotate(-22 206 206)" fill="#C6FFD2"/>
+  <!-- Eyes -->
+  <ellipse cx="212" cy="264" rx="28" ry="34" fill="#FFFFFF" stroke="#2A1123" stroke-width="10"/>
+  <ellipse cx="300" cy="264" rx="28" ry="34" fill="#FFFFFF" stroke="#2A1123" stroke-width="10"/>
+  <circle cx="218" cy="268" r="15" fill="#2A1123"/>
+  <circle cx="294" cy="268" r="15" fill="#2A1123"/>
+  <circle cx="212" cy="259" r="6" fill="#FFFFFF"/>
+  <circle cx="288" cy="259" r="6" fill="#FFFFFF"/>
+  <!-- Cheeks -->
+  <ellipse cx="170" cy="296" rx="16" ry="10" fill="#FF8DA1" opacity="0.85"/>
+  <ellipse cx="342" cy="296" rx="16" ry="10" fill="#FF8DA1" opacity="0.85"/>
+  <!-- Smile -->
+  <path d="M226 308 Q256 338 286 308" fill="none" stroke="#2A1123" stroke-width="11" stroke-linecap="round"/>
+</svg>
