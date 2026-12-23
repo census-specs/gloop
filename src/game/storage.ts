@@ -48,6 +48,7 @@ const ALL_LEVEL_IDS: LevelId[] = [
   'st_mill',
   'st_gauntlet',
   'st_pylorus',
+  'proto_slime',
 ];
 
 export function createFreshSave(muted = false): SaveData {

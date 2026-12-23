@@ -170,6 +170,10 @@ export function renderCellularLevel(
     bg.addColorStop(0, '#4A1F38');
     bg.addColorStop(0.5, '#2F2E28');
     bg.addColorStop(1, '#1E3D1C');
+  } else if (theme === 'prototype') {
+    bg.addColorStop(0, '#EDF6F5');
+    bg.addColorStop(0.55, '#CFE7E1');
+    bg.addColorStop(1, '#9CC9C0');
   } else {
     bg.addColorStop(0, '#E86A7F');
     bg.addColorStop(0.55, '#B23859');
@@ -1323,6 +1327,17 @@ function platformPalette(theme: LevelTheme): PlatformPalette {
       accent: '#A3E635',
       accentDark: '#4D7C0F',
       motif: 'rgba(74, 31, 56, 0.20)',
+    };
+  }
+  if (theme === 'prototype') {
+    return {
+      top: '#FDFEFE',
+      mid: '#BFDAD4',
+      bottom: '#6FA79D',
+      band: '#FFFFFF',
+      accent: '#5CE67A',
+      accentDark: '#1F9D55',
+      motif: 'rgba(111, 167, 157, 0.18)',
     };
   }
   return {

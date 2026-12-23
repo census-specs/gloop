@@ -385,6 +385,7 @@ export class GloopCellularEngine {
       st_mill: "3-8 Moulin à broyer ! Cours sous bouclier entre les meules géantes !",
       st_gauntlet: "3-9 Couloir infernal ! Acide, spores et pistons à pleine vitesse !",
       st_pylorus: "3-10 Le Pylore ! Dernière épreuve… échappe-toi de l'estomac !",
+      proto_slime: "Niveau prototype ! Terrain vide pour régler les mouvements : cours, saute, gonfle, Flaque et Jet d'air !",
     };
     this.showThought(openingThought[levelId]);
     this.pushHud(true);

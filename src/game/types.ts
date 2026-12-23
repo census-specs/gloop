@@ -33,7 +33,8 @@ export type LevelId =
   | 'st_ruins'
   | 'st_mill'
   | 'st_gauntlet'
-  | 'st_pylorus';
+  | 'st_pylorus'
+  | 'proto_slime';
 
 export type LevelTheme =
   | 'teeth'
@@ -49,7 +50,8 @@ export type LevelTheme =
   | 'stomach_toxic'
   | 'stomach_well'
   | 'stomach_rapids'
-  | 'stomach_boss';
+  | 'stomach_boss'
+  | 'prototype';
 
 export type LevelMode = 'platformer' | 'autoscroll' | 'maze';
 

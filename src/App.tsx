@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  FlaskConical,
   Bug,
   Dna,
   Flame,
@@ -264,6 +265,15 @@ export default function App() {
             >
               <Play className="w-6 h-6 fill-current" />
               Jouer
+            </button>
+
+            <button
+              type="button"
+              onClick={() => engineRef.current?.startLevel('proto_slime', true)}
+              className="min-h-[44px] px-5 rounded-2xl border-[3px] border-[#2A1123] bg-[#CFE7E1] hover:bg-[#E2F2EF] text-[#2A1123] font-display text-sm font-bold flex items-center gap-2 comic-shadow-sm comic-press cursor-pointer"
+            >
+              <FlaskConical className="w-4 h-4 stroke-[2.6]" />
+              Niveau prototype
             </button>
 
             <button

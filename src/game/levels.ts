@@ -418,6 +418,22 @@ export const LEVEL_LIST: LevelMetaEntry[] = [
   ...STOMACH_LEVEL_LIST,
 ];
 
+export const PROTO_LEVEL_LIST: LevelMetaEntry[] = [
+  {
+    id: 'proto_slime',
+    organId: 'mouth',
+    worldLabel: 'PROTO',
+    index: 0,
+    title: "Prototype : terrain d'essai",
+    subtitle: 'Slime seul · Mouvements',
+    mechanicTag: "Banc d'essai",
+    mode: 'platformer',
+    giftKinds: [],
+    mapX: 50,
+    mapY: 90,
+  },
+];
+
 export function buildLevel(id: LevelId): LevelDef {
   if (STOMACH_LEVEL_ORDER.includes(id)) {
     return buildStomachLevel(id);
@@ -440,9 +456,59 @@ export function buildLevel(id: LevelId): LevelDef {
       return buildEsoTorrentLevel();
     case 'eso_bolus':
       return buildEsoBolusLevel();
+    case 'proto_slime':
+      return buildProtoSlimeLevel();
     default:
       return buildMouthTeethLevel();
   }
+}
+
+/* ============================================================================
+ * 0 · NIVEAU PROTOTYPE (Banc d'essai des mouvements — Slime seul, décor vide)
+ * ============================================================================ */
+export const PROTO_LEVEL_ID: LevelId = 'proto_slime';
+
+export function buildProtoSlimeLevel(): LevelDef {
+  const W = 3200;
+  return {
+    id: PROTO_LEVEL_ID,
+    organId: 'mouth',
+    worldLabel: 'PROTO',
+    index: 0,
+    title: "Prototype : terrain d'essai",
+    subtitle: 'Slime seul · Mouvements',
+    theme: 'prototype',
+    mode: 'platformer',
+    finishKind: 'dna',
+    width: W,
+    height: 860,
+    spawn: {x: 110, y: 495},
+    finishX: W - 220,
+    finishY: 560,
+    pitY: 850,
+    signs: [],
+    npcs: [],
+    platforms: [
+      {id: 'p-floor', x: 0, y: 560, w: W, h: 280, kind: 'cell'},
+      {id: 'p-step', x: 1500, y: 430, w: 180, h: 28, kind: 'membrane'},
+      {id: 'p-wall', x: W - 60, y: 240, w: 60, h: 320, kind: 'cell'},
+    ],
+    currents: [],
+    enemies: [],
+    gifts: [],
+    pearls: [],
+    checkpoints: [],
+    triggers: [
+      {
+        id: 'p-tr-start',
+        x: 200,
+        y: 440,
+        w: 130,
+        h: 120,
+        text: "Terrain d'essai ! Cours, saute, gonfle en l'air, écrase-toi en Flaque et teste le Jet d'air !",
+      },
+    ],
+  };
 }
 
 /* ============================================================================
